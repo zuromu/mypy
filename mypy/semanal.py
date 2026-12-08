@@ -257,7 +257,12 @@ from mypy.typeanal import (
     type_constructors,
     validate_instance,
 )
-from mypy.typeops import function_type, get_type_vars, try_getting_str_literals_from_type
+from mypy.typeops import (
+    function_type,
+    get_all_type_vars,
+    get_type_vars,
+    try_getting_str_literals_from_type,
+)
 from mypy.types import (
     ANNOTATED_TYPE_NAMES,
     ASSERT_TYPE_NAMES,
@@ -2527,6 +2532,13 @@ class SemanticAnalyzer(
             tvar_def.default = tvar_def.default.accept(
                 TypeVarDefaultTranslator(self, tvar_expr.name, context)
             )
+            if any(
+                tv.fullname == tvar_expr.fullname for tv in get_all_type_vars(tvar_def.default)
+            ):
+                # A default referring to the type variable itself would make any
+                # recursive query of its components loop forever.
+                self.fail(message_registry.NO_CYCLIC_DEFAULT, context)
+                tvar_def.default = AnyType(TypeOfAny.from_error)
             if last_tvar_name_with_default is not None and not tvar_def.has_default():
                 self.msg.tvar_without_default_type(
                     tvar_def.name, last_tvar_name_with_default, context

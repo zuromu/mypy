@@ -149,6 +149,15 @@ def func_error_alias2(
     reveal_type(c)  # N: Revealed type is "builtins.dict[builtins.int, builtins.float]"
 [builtins fixtures/dict.pyi]
 
+[case testTypeVarDefaultReferencingItself]
+from typing import Generic, TypeVar
+
+T = TypeVar("T", default="T")
+class C(Generic[T]): ...  # E: Cyclic type variable defaults are not supported
+
+c: C
+reveal_type(c)  # N: Revealed type is "__main__.C[Any]"
+
 [case testTypeVarDefaultsExplicitNever]
 from typing import Generic, Never, TypeVar
 
