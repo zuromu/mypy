@@ -1864,3 +1864,29 @@ def f2() -> None:
         reveal_type(5)  # E: Statement is unreachable \
                         # N: Revealed type is "Literal[5]?"
     "something"  # E: Statement is unreachable
+
+[case testUnreachableCallArgumentCount]
+from typing import NoReturn
+
+def assert_never(x: NoReturn) -> NoReturn:
+    raise Exception
+
+def f(x: int) -> None:
+    if False:
+        assert_never()  # E: Missing positional argument "x" in call to "assert_never"
+        assert_never(x, x)  # E: Too many arguments for "assert_never"
+        assert_never(x)  # No error: unreachable code is otherwise not checked
+[builtins fixtures/exception.pyi]
+
+[case testUnreachableCallArgumentCountWarnUnreachable]
+# flags: --warn-unreachable
+from typing import NoReturn
+
+def assert_never(x: NoReturn) -> NoReturn:
+    raise Exception
+
+def f(x: int) -> None:
+    if False:
+        assert_never()  # E: Missing positional argument "x" in call to "assert_never"
+        assert_never(x)  # No error: it is a no-op for reachability
+[builtins fixtures/exception.pyi]

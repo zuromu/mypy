@@ -3363,30 +3363,41 @@ class TypeChecker(NodeVisitor[None], TypeCheckerSharedApi, SplittingVisitor):
         reported_unreachable = False
         for s in b.body:
             if self.binder.is_unreachable():
-                finish = False
                 if self.scope.top_level_function() is None and not marked_unreachable:
                     self.mark_unreachable(b.body, after=s)
                     marked_unreachable = True
-                if not self.should_report_unreachable_issues():
-                    finish = True
                 if (
-                    not finish
+                    self.should_report_unreachable_issues()
                     and not reported_unreachable
                     and not self.is_noop_for_reachability(s)
                 ):
                     self.msg.unreachable_statement(s)
                     self.binder.suppress_unreachable_warnings()
-                    finish = True
                     reported_unreachable = True
 
-                if finish and not self.options.check_unreachable:
-                    break
-
                 if not self.options.check_unreachable:
+                    self.check_call_in_unreachable_code(s)
                     continue
 
             self.accept(s)
             # Clear expression caches after each statement to avoid unlimited growth.
+            self.expr_checker.reset()
+
+    def check_call_in_unreachable_code(self, s: Statement) -> None:
+        """Report wrong argument counts for calls in unreachable code.
+
+        Unreachable code is normally not type checked, but an argument count
+        error does not depend on reachability: the call would fail the same way
+        if it ever ran. This also makes malformed assert_never() calls visible,
+        which are otherwise silently accepted in exactly the code they are
+        meant to guard.
+        """
+        if isinstance(s, ExpressionStmt) and isinstance(s.expr, CallExpr):
+            with self.expr_checker.msg.filter_errors(
+                filter_errors=lambda file, info: info.code != codes.CALL_ARG,
+                filter_revealed_type=True,
+            ):
+                self.expr_checker.accept(s.expr, allow_none_return=True, always_allow_any=True)
             self.expr_checker.reset()
 
     def should_report_unreachable_issues(self) -> bool:
