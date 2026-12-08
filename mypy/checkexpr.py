@@ -4444,6 +4444,9 @@ class ExpressionChecker(ExpressionVisitor[Type], ExpressionCheckerSharedApi):
             )
             # Note: use `covers_at_runtime` instead of `is_subtype` (#19006)
             and covers_at_runtime(right_type, left_type)
+            # The reflected method only has priority when the operands have
+            # different types (see the data model, object.__lt__).
+            and not is_same_type(left_type, right_type)
         ):
             # When we do "A() + B()" where B is a subclass of A, we'll actually try calling
             # B's __radd__ method first, but ONLY if B explicitly defines or overrides the

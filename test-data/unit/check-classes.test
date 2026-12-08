@@ -2525,6 +2525,19 @@ reveal_type(A() > A())   # N: Revealed type is "builtins.bool"
 reveal_type(A() < A())   # N: Revealed type is "builtins.bool"
 [builtins fixtures/bool.pyi]
 
+[case testReverseComparisonOrderingSameType]
+class Base:
+    def __lt__(self, other: 'Base') -> str: ...
+
+class Child(Base):
+    def __gt__(self, other: 'Child') -> int: ...
+
+# For operands of the same type, Python calls the left operand's method first,
+# even when the reflected method is defined in a subclass of the class that
+# defines the left method.
+reveal_type(Child() < Child())  # N: Revealed type is "builtins.str"
+reveal_type(Child() > Child())  # N: Revealed type is "builtins.int"
+
 [case testReverseOperatorOrderingCase3]
 class A:
     def __add__(self, other: B) -> int: ...
