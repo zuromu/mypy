@@ -979,8 +979,16 @@ class ASTStubGenerator(BaseStubGenerator, mypy.traverser.TraverserVisitor):
                 and self.is_alias_expression(o.rvalue)
                 and not self.is_private_name(lvalue.name)
             ):
-                is_explicit_type_alias = (
-                    o.unanalyzed_type and getattr(o.type, "name", None) == "TypeAlias"
+                is_explicit_type_alias = bool(o.unanalyzed_type) and (
+                    getattr(o.type, "name", None) == "TypeAlias"
+                    # If the annotation can't be resolved (e.g. TypeAlias is
+                    # re-exported from a module that isn't part of this stubgen
+                    # run), the analyzed type is Any. Fall back to the name as
+                    # written in the source in that case.
+                    or (
+                        isinstance(get_proper_type(o.type), AnyType)
+                        and getattr(o.unanalyzed_type, "name", None) == "TypeAlias"
+                    )
                 )
                 if is_explicit_type_alias:
                     self.process_typealias(lvalue, o.rvalue, is_explicit_type_alias=True)
