@@ -1317,6 +1317,14 @@ reveal_type(b)  # N: Revealed type is "Any"
 [builtins fixtures/type.pyi]
 [typing fixtures/typing-full.pyi]
 
+[case testPEP695RecursiveTypeAliasThroughType]
+type Meta[T] = type[T]
+type X = Meta[X]  # E: Invalid recursive alias: type[...] of itself
+x: X
+reveal_type(x)  # N: Revealed type is "Any"
+[builtins fixtures/type.pyi]
+[typing fixtures/typing-full.pyi]
+
 [case testPEP695RecursiveTypeAliasForwardReference]
 def f(a: A) -> None:
     if isinstance(a, str):

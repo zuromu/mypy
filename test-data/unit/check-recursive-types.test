@@ -431,6 +431,16 @@ d: D
 reveal_type(d)  # N: Revealed type is "Any"
 [builtins fixtures/isinstancelist.pyi]
 
+[case testRecursiveAliasThroughType]
+from typing import Type, TypeVar
+from typing_extensions import TypeAlias
+T = TypeVar("T")
+Meta = Type[T]
+X: TypeAlias = Meta["X"]  # E: Invalid recursive alias: type[...] of itself
+x: X
+reveal_type(x)  # N: Revealed type is "Any"
+[builtins fixtures/type.pyi]
+
 [case testBasicRecursiveNamedTuple]
 from typing import NamedTuple, Optional
 

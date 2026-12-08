@@ -3605,6 +3605,10 @@ class EllipsisType(ProperType):
         assert False, "Synthetic types don't serialize"
 
 
+# Type aliases whose expansion is currently in progress inside TypeType.make_normalized.
+_normalizing_aliases: set[_TypeAlias] = set()
+
+
 class TypeType(ProperType):
     """For types like Type[User] or TypeForm[User | None].
 
@@ -3665,7 +3669,20 @@ class TypeType(ProperType):
     def make_normalized(
         item: Type, *, line: int = -1, column: int = -1, is_type_form: bool = False
     ) -> ProperType:
-        item = get_proper_type(item)
+        if isinstance(item, TypeAliasType):
+            alias = item.alias
+            assert alias is not None
+            if alias in _normalizing_aliases:
+                # Expanding this alias again would recurse forever, e.g. with
+                # type Meta[T] = type[T]; type X = Meta[X].
+                return TypeType(item, line=line, column=column, is_type_form=is_type_form)  # type: ignore[arg-type]
+            _normalizing_aliases.add(alias)
+            try:
+                item = get_proper_type(item)
+            finally:
+                _normalizing_aliases.discard(alias)
+        else:
+            item = get_proper_type(item)
         if is_type_form:
             # Don't convert TypeForm[X | Y] to (TypeForm[X] | TypeForm[Y])
             pass
