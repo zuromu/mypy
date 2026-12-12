@@ -113,7 +113,7 @@ class CacheMeta:
     ) -> None:
         self.id = id
         self.path = path
-        self.mtime = mtime  # source file mtime
+        self.mtime = mtime  # source file mtime in nanoseconds
         self.size = size  # source file size
         self.hash = hash  # source file hash (as a hex string for historical reasons)
         self.dependencies = dependencies  # names of imported modules

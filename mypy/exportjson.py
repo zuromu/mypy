@@ -565,7 +565,7 @@ def convert_binary_cache_meta_to_json(data: bytes, data_file: str) -> Json:
     return {
         "id": meta.id,
         "path": meta.path,
-        "mtime": meta.mtime,
+        "mtime": meta.mtime // 1_000_000_000,
         "size": meta.size,
         "hash": meta.hash,
         "data_mtime": meta.data_mtime,
