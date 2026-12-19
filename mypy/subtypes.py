@@ -658,7 +658,20 @@ class SubtypeVisitor(TypeVisitor[bool]):
             # Special case: Instance can be a subtype of Callable / Overloaded.
             call = find_member("__call__", left, left, is_operator=True)
             if call:
-                return self._is_subtype(call, right)
+                # A "__call__" attribute declared with its own class type (e.g. in class C:
+                # __call__: C) makes this check recurse forever. Assume the pair holds while
+                # checking it, the same way recursive type aliases are handled.
+                is_assumed = (
+                    type_state.is_assumed_proper_subtype
+                    if self.proper_subtype
+                    else type_state.is_assumed_subtype
+                )
+                if is_assumed(left, right):
+                    return True
+                with pop_on_exit(
+                    type_state.get_assumptions(is_proper=self.proper_subtype), left, right
+                ):
+                    return self._is_subtype(call, right)
             return False
         else:
             return False
