@@ -2512,3 +2512,20 @@ Parent(run_type = None)
 c = Child(run_type = None)
 reveal_type(c.run_type)  # N: Revealed type is "builtins.int | None"
 [builtins fixtures/plugin_attrs.pyi]
+
+[case testAttrsStackedDecoratorsWithAttributeNamedLikeGeneratedMethod]
+# https://github.com/python/mypy/issues/22290
+# The attrs hooks run once per decorator, so a class with stacked attrs
+# decorators is processed twice. The second run must not crash when an
+# annotated name was replaced by a synthesized method in the first run.
+import attrs
+
+@attrs.define(slots=False)
+@attrs.frozen(slots=False)
+class C:
+    __lt__: int
+
+def f(c: C) -> bool:
+    return c < c
+
+[builtins fixtures/plugin_attrs.pyi]

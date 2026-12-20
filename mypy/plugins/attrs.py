@@ -458,7 +458,11 @@ def _analyze_class(
             if isinstance(node, PlaceholderNode):
                 # This node is not ready yet.
                 continue
-            assert isinstance(node, Var), node
+            if not isinstance(node, Var):
+                # The name was replaced by a synthesized method (for example when
+                # the class is processed again after being deferred). There is no
+                # variable left to adjust.
+                continue
             node.is_initialized_in_class = False
 
     # Traverse the MRO and collect attributes from the parents.
