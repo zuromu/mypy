@@ -171,6 +171,7 @@ class NodeStripVisitor(TraverserVisitor, SplittingVisitor):
         node.type = node.unanalyzed_type
         node.is_final_def = False
         node.is_alias_def = False
+        node.invalid_recursive_alias = False
         if self.type and not self.is_class_body:
             for lvalue in node.lvalues:
                 # Revert assignments made via self attributes.

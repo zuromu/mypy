@@ -12006,3 +12006,18 @@ a.py:4: note:         def meth(self) -> int
 a.py:4: note:     Got:
 a.py:4: note:         def meth(self) -> str
 ==
+
+[case testReprocessInvalidRecursiveAlias]
+import a
+import b
+[file a.py]
+from typing import Optional
+T1 = Optional[T1]
+[file b.py]
+y = 1
+[file b.py.2]
+y = ''
+[out]
+a.py:2: error: Invalid recursive alias: a union item of itself
+==
+a.py:2: error: Invalid recursive alias: a union item of itself
