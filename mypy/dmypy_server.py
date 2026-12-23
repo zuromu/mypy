@@ -180,6 +180,8 @@ class Server:
         self.options_snapshot = options.snapshot()
         self.timeout = timeout
         self.fine_grained_manager: FineGrainedBuildManager | None = None
+        # Identity of the search path directories last run, to notice installed or removed packages
+        self.previous_search_path_snapshot: dict[str, tuple[int, int] | None] | None = None
 
         if os.path.isfile(status_file):
             os.unlink(status_file)
@@ -523,6 +525,8 @@ class Server:
             self.update_sources(sources, trusted)
 
         self.previous_sources = sources
+        # Record the search path state so the next run notices installed or removed packages.
+        self.previous_search_path_snapshot = self.search_path_snapshot()
 
         # If we are using the fine-grained cache, build hasn't actually done
         # the typechecking on the updated files yet.
@@ -697,6 +701,9 @@ class Server:
         changed, new_files = self.find_reachable_changed_modules(
             sources, graph, seen, changed_paths
         )
+        # A package installed or removed since the last run changes no watched
+        # file, so also look for modules whose resolved path changed on disk.
+        changed = self.find_changed_module_paths(graph) + changed
         # Same as in fine_grained_increment().
         self.add_explicitly_new(sources, changed)
         if explicit_export_types:
@@ -842,6 +849,53 @@ class Server:
         """Return the direct imports of module not included in seen."""
         state = graph[module[0]]
         return [BuildSource(graph[dep].path, dep, followed=True) for dep in state.dependencies]
+
+    def search_path_snapshot(self) -> dict[str, tuple[int, int] | None]:
+        """Return the current identity of the search path directories."""
+        assert self.fine_grained_manager is not None
+        search_paths = self.fine_grained_manager.manager.search_paths
+        directories = search_paths.python_path + search_paths.mypy_path + search_paths.package_path
+        snapshot: dict[str, tuple[int, int] | None] = {}
+        for directory in directories:
+            try:
+                st = os.stat(directory)
+            except OSError:
+                snapshot[directory] = None
+            else:
+                snapshot[directory] = (st.st_mtime_ns, st.st_ino)
+        return snapshot
+
+    def find_changed_module_paths(self, graph: mypy.build.Graph) -> list[tuple[str, str]]:
+        """Find modules whose resolved path changed on disk since the last run.
+
+        Installing or removing a package (or a stub package) changes no file that
+        the watcher tracks, so it cannot see it. Watch the search path directories
+        instead, and re-resolve the modules below a directory that changed.
+
+        Return (module id, new path) pairs, like the file watcher does.
+        """
+        assert self.fine_grained_manager is not None
+        snapshot = self.search_path_snapshot()
+        previous = self.previous_search_path_snapshot
+        self.previous_search_path_snapshot = snapshot
+        if previous is None:
+            return []
+        changed_dirs = [d for d, entry in snapshot.items() if previous.get(d) != entry]
+        if not changed_dirs:
+            return []
+        search_paths = self.fine_grained_manager.manager.search_paths
+        finder = FindModuleCache(search_paths, self.fscache, self.options)
+        changed = []
+        for module, state in graph.items():
+            path = state.path
+            if path is None:
+                continue
+            if not any(path == d or path.startswith(d + os.sep) for d in changed_dirs):
+                continue
+            found = finder.find_module(module, fast_path=True)
+            if isinstance(found, str) and found != path:
+                changed.append((module, found))
+        return changed
 
     def find_added_suppressed(
         self, graph: mypy.build.Graph, seen: set[str], search_paths: SearchPaths
