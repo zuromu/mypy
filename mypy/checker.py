@@ -8624,7 +8624,10 @@ class TypeChecker(NodeVisitor[None], TypeCheckerSharedApi, SplittingVisitor):
         return self.expr_checker.accept(node, type_context=type_context)
 
     def is_defined_in_stub(self, typ: Instance, /) -> bool:
-        return self.modules[typ.type.module_name].is_stub
+        try:
+            return self.modules[typ.type.module_name].is_stub
+        except KeyError:
+            return False
 
     def check_deprecated(self, node: Node | None, context: Context) -> None:
         """Warn if deprecated and not directly imported with a `from` statement."""
