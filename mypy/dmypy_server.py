@@ -420,6 +420,36 @@ class Server:
             except InvalidSourceList as err:
                 return {"out": "", "err": str(err), "status": 2}
             sources = sources + added_sources  # Make a copy!
+        if not remove and not update:
+            # Also detect any .py files that exist on disk but are not
+            # in the previous sources (e.g. new files added since the last check).
+            # This fixes issues where dmypy doesn't detect syntax errors in newly
+            # added files after old files have been removed.
+            from mypy.modulefinder import compute_search_paths
+
+            known_paths = {s.path for s in sources if s.path}
+            data_dir = self.options.data_dir or ""
+            search_paths = compute_search_paths(sources, self.options, data_dir)
+            for path in search_paths:
+                if os.path.isdir(path):
+                    for f in os.listdir(path):
+                        if f.endswith(".py") and os.path.isfile(os.path.join(path, f)):
+                            fpath = os.path.join(path, f)
+                            if fpath not in known_paths:
+                                # Add as a BuildSource so it gets type-checked.
+                                from mypy.build import BuildSource
+                                from mypy.options import Options
+                                from mypy.fscache import FileSystemCache
+                                base_dir = os.path.dirname(fpath) or "."
+                                sources.append(
+                                    BuildSource(
+                                        fpath,
+                                        f,
+                                        base_dir=base_dir,
+                                        follow_imports=True,
+                                    )
+                                )
+                                known_paths.add(fpath)
         t1 = time.time()
         manager = self.fine_grained_manager.manager
         manager.log(f"fine-grained increment: cmd_recheck: {t1 - t0:.3f}s")
